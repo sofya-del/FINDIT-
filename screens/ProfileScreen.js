@@ -11,6 +11,8 @@ import {
   Image,
 } from 'react-native';
 
+import useUserStore from '../store';
+
 export default function ProfileScreen({
   announcements = [],
   onOpenAnnouncement,
@@ -19,6 +21,20 @@ export default function ProfileScreen({
 }) {
   const scrollRef = useRef(null);
   const [announcementsY, setAnnouncementsY] = useState(0);
+
+  const user = useUserStore((state) => state.user);
+  const logoutUser = useUserStore((state) => state.logoutUser);
+
+  const firstName = user?.firstName || 'Студент';
+  const lastName = user?.lastName || '';
+
+  const fullName = `${firstName} ${lastName}`.trim();
+
+  const initials = (
+    `${firstName.charAt(0)}${lastName.charAt(0)}`
+  ).toUpperCase();
+
+  const email = user?.email || 'Email не указан';
 
   const myAnnouncements = announcements.filter(
     item => item.author === 'Вы'
@@ -90,6 +106,24 @@ export default function ProfileScreen({
     );
   };
 
+  const handleLogout = () => {
+    Alert.alert(
+      'Выйти из аккаунта?',
+      'Ты действительно хочешь выйти из своего аккаунта?',
+      [
+        {
+          text: 'Отмена',
+          style: 'cancel'
+        },
+        {
+          text: 'Выйти',
+          style: 'destructive',
+          onPress: () => logoutUser()
+        }
+      ]
+    );
+  };
+
   const confirmDelete = (item) => {
     Alert.alert(
       'Удалить объявление?',
@@ -124,16 +158,16 @@ export default function ProfileScreen({
 
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>
-              СТ
+              {initials}
             </Text>
           </View>
 
           <Text style={styles.name}>
-            Студент
+            {fullName}
           </Text>
 
           <Text style={styles.email}>
-            student@university.ru
+            {email}
           </Text>
 
         </View>
@@ -298,6 +332,16 @@ export default function ProfileScreen({
           )}
 
         </View>
+
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogout}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.logoutText}>
+            Выйти из аккаунта
+          </Text>
+        </TouchableOpacity>
 
         <View style={styles.bottomNote}>
           <Text style={styles.bottomNoteText}>
@@ -536,6 +580,22 @@ const styles = StyleSheet.create({
   deleteText: {
     color: '#DC2626',
     fontSize: 12,
+    fontWeight: '600'
+  },
+
+  logoutButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 13,
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 25
+  },
+
+  logoutText: {
+    color: '#DC2626',
+    fontSize: 14,
     fontWeight: '600'
   },
 

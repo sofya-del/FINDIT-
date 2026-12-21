@@ -11,15 +11,18 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const STORAGE_KEY = 'FINDIT_USER';
+import useUserStore from '../store';
+import COLORS from '../constants/colors';
 
 export default function LoginScreen({ onLogin, onOpenRegister }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+
+  const loginUser = useUserStore((state) => state.loginUser);
+  const isLoading = useUserStore((state) => state.isLoading);
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -30,36 +33,12 @@ export default function LoginScreen({ onLogin, onOpenRegister }) {
       return;
     }
 
-    try {
-      const savedUser = await AsyncStorage.getItem(STORAGE_KEY);
+    const result = await loginUser(email, password);
 
-      if (!savedUser) {
-        Alert.alert(
-          'Аккаунт не найден',
-          'Сначала зарегистрируйтесь.'
-        );
-        return;
-      }
-
-      const user = JSON.parse(savedUser);
-
-      if (
-        user.email !== email.trim().toLowerCase() ||
-        user.password !== password
-      ) {
-        Alert.alert(
-          'Ошибка авторизации',
-          'Неправильная почта или пароль.'
-        );
-        return;
-      }
-
+    if (result.success) {
       onLogin();
-    } catch (error) {
-      Alert.alert(
-        'Ошибка',
-        'Не удалось выполнить вход. Попробуйте ещё раз.'
-      );
+    } else {
+      Alert.alert('Ошибка авторизации', result.message);
     }
   };
 
@@ -106,11 +85,19 @@ export default function LoginScreen({ onLogin, onOpenRegister }) {
           />
 
           <TouchableOpacity
-            style={styles.loginButton}
+            style={[
+              styles.loginButton,
+              isLoading && styles.disabledButton,
+            ]}
             onPress={handleLogin}
             activeOpacity={0.85}
+            disabled={isLoading}
           >
-            <Text style={styles.loginButtonText}>Войти</Text>
+            {isLoading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.loginButtonText}>Войти</Text>
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -204,6 +191,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 7,
     elevation: 3,
+  },
+
+  disabledButton: {
+    opacity: 0.7,
   },
 
   loginButtonText: {

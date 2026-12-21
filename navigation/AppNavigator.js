@@ -18,17 +18,19 @@ import COLORS from '../constants/colors';
 const Stack = createNativeStackNavigator();
 
 export default function AppNavigator({
+  isAuthenticated,
   announcements,
   filters,
   selectedAnnouncement,
   onCreateAnnouncement,
+  onUpdateAnnouncement,
   onDeleteAnnouncement,
   onSelectAnnouncement,
   onApplyFilters,
 }) {
   return (
     <Stack.Navigator
-      initialRouteName="Login"
+      key={isAuthenticated ? 'authenticated' : 'guest'}
       screenOptions={({ navigation }) => ({
         headerStyle: {
           backgroundColor: COLORS.white,
@@ -67,85 +69,98 @@ export default function AppNavigator({
       })}
     >
 
-      <Stack.Screen
-        name="Login"
-        options={{
-          headerShown: false,
-        }}
-      >
-        {({ navigation }) => (
-          <LoginScreen
-            onLogin={() => navigation.replace('MainTabs')}
-            onOpenRegister={() => navigation.navigate('Register')}
-          />
-        )}
-      </Stack.Screen>
+      {!isAuthenticated ? (
+        <>
 
-      <Stack.Screen
-        name="Register"
-        component={RegisterScreen}
-        options={{
-          title: 'Регистрация',
-        }}
-      />
+          <Stack.Screen
+            name="Login"
+            options={{
+              headerShown: false,
+            }}
+          >
+            {({ navigation }) => (
+              <LoginScreen
+                onLogin={() => {}}
+                onOpenRegister={() =>
+                  navigation.navigate('Register')
+                }
+              />
+            )}
+          </Stack.Screen>
 
-      <Stack.Screen
-        name="MainTabs"
-        options={{
-          headerShown: false,
-        }}
-      >
-        {({ navigation }) => (
-          <TabNavigator
-            announcements={announcements}
-            filters={filters}
-            onCreateAnnouncement={onCreateAnnouncement}
-            onDeleteAnnouncement={onDeleteAnnouncement}
-            onSelectAnnouncement={onSelectAnnouncement}
-            stackNavigation={navigation}
-          />
-        )}
-      </Stack.Screen>
-
-      <Stack.Screen
-        name="Details"
-        options={{
-          title: 'Объявление',
-        }}
-      >
-        {({ navigation }) => (
-          <DetailsScreen
-            item={selectedAnnouncement}
-            onBack={() => navigation.goBack()}
-          />
-        )}
-      </Stack.Screen>
-
-      <Stack.Screen
-        name="Filters"
-        options={{
-          title: 'Фильтры',
-        }}
-      >
-        {({ navigation }) => (
-          <FiltersScreen
-            filters={filters}
-            onBack={() => navigation.goBack()}
-            onApply={(newFilters) => {
-              onApplyFilters(newFilters);
-              navigation.goBack();
+          <Stack.Screen
+            name="Register"
+            component={RegisterScreen}
+            options={{
+              title: 'Регистрация',
             }}
           />
-        )}
-      </Stack.Screen>
 
-      <Stack.Screen
-        name="States"
-        component={StatesScreen}
-        options={{
-          title: 'Статусы',
-        }}
-      />
+        </>
+      ) : (
+        <>
+
+          <Stack.Screen
+            name="MainTabs"
+            options={{
+              headerShown: false,
+            }}
+          >
+            {({ navigation }) => (
+              <TabNavigator
+                announcements={announcements}
+                filters={filters}
+                onCreateAnnouncement={onCreateAnnouncement}
+                onDeleteAnnouncement={onDeleteAnnouncement}
+                onSelectAnnouncement={onSelectAnnouncement}
+                stackNavigation={navigation}
+              />
+            )}
+          </Stack.Screen>
+
+          <Stack.Screen
+            name="Details"
+            options={{
+              title: 'Объявление',
+            }}
+          >
+            {({ navigation }) => (
+              <DetailsScreen
+                item={selectedAnnouncement}
+                onBack={() => navigation.goBack()}
+                onUpdateAnnouncement={onUpdateAnnouncement}
+              />
+            )}
+          </Stack.Screen>
+
+          <Stack.Screen
+            name="Filters"
+            options={{
+              title: 'Фильтры',
+            }}
+          >
+            {({ navigation }) => (
+              <FiltersScreen
+                filters={filters}
+                onBack={() => navigation.goBack()}
+                onApply={(newFilters) => {
+                  onApplyFilters(newFilters);
+                  navigation.goBack();
+                }}
+              />
+            )}
+          </Stack.Screen>
+
+          <Stack.Screen
+            name="States"
+            component={StatesScreen}
+            options={{
+              title: 'Статусы',
+            }}
+          />
+
+        </>
+      )}
 
     </Stack.Navigator>
   );

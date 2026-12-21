@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
   View,
@@ -8,8 +8,6 @@ import {
   Alert,
 } from 'react-native';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import {
   NavigationContainer,
   DefaultTheme,
@@ -17,46 +15,13 @@ import {
 
 import AppNavigator from './navigation/AppNavigator';
 
+import useAnnouncementStore from './store/announcementStore';
+import useUserStore from './store';
+
 import COLORS from './constants/colors';
-
-const STORAGE_KEY = 'FINDIT_ANNOUNCEMENTS';
-
-const initialAnnouncements = [
-  {
-    id: 1,
-    title: 'Найдены наушники',
-    description: 'Белые беспроводные наушники. Найдены возле читального зала.',
-    type: 'found',
-    category: 'Техника',
-    location: 'Библиотека',
-    date: 'Сегодня',
-    color: '#DBEAFE',
-  },
-  {
-    id: 2,
-    title: 'Потерян студенческий билет',
-    description: 'Студенческий билет на имя владельца. Нашедшему просьба связаться.',
-    type: 'lost',
-    category: 'Документы',
-    location: 'Корпус А',
-    date: 'Сегодня',
-    color: '#FEF3C7',
-  },
-  {
-    id: 3,
-    title: 'Найдена сумка',
-    description: 'Небольшая чёрная сумка. Оставлена на одном из столов.',
-    type: 'found',
-    category: 'Аксессуары',
-    location: 'Столовая',
-    date: 'Вчера',
-    color: '#DCFCE7',
-  },
-];
 
 const navigationTheme = {
   ...DefaultTheme,
-
   colors: {
     ...DefaultTheme.colors,
     background: COLORS.background,
@@ -64,111 +29,117 @@ const navigationTheme = {
 };
 
 export default function App() {
-  const [announcements, setAnnouncements] = useState(
-    initialAnnouncements
+  const announcements = useAnnouncementStore(
+    (state) => state.announcements
   );
 
-  const [isStorageLoaded, setIsStorageLoaded] = useState(false);
+  const filters = useAnnouncementStore(
+    (state) => state.filters
+  );
 
-  const [filters, setFilters] = useState({
-    type: 'Все',
-    category: 'Все',
-    location: 'Все',
-  });
+  const announcementsHydrated = useAnnouncementStore(
+    (state) => state.hasHydrated
+  );
 
-  const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
+  const announcementsLoading = useAnnouncementStore(
+    (state) => state.isLoading
+  );
 
-  // ЗАГРУЗКА ОБЪЯВЛЕНИЙ
+  const isAuthenticated = useUserStore(
+    (state) => state.isAuthenticated
+  );
+
+  const userHydrated = useUserStore(
+    (state) => state.hasHydrated
+  );
+
+  const loadAnnouncements = useAnnouncementStore(
+    (state) => state.loadAnnouncements
+  );
+
+  const addAnnouncement = useAnnouncementStore(
+    (state) => state.addAnnouncement
+  );
+
+  const updateAnnouncement = useAnnouncementStore(
+    (state) => state.updateAnnouncement
+  );
+
+  const deleteAnnouncement = useAnnouncementStore(
+    (state) => state.deleteAnnouncement
+  );
+
+  const setFilters = useAnnouncementStore(
+    (state) => state.setFilters
+  );
+
+  const [selectedAnnouncement, setSelectedAnnouncement] =
+    useState(null);
+
+  const currentSelectedAnnouncement = selectedAnnouncement
+    ? announcements.find(
+        (item) => item.id === selectedAnnouncement.id
+      ) || selectedAnnouncement
+    : null;
 
   useEffect(() => {
-    const loadAnnouncements = async () => {
-      try {
-        const savedData = await AsyncStorage.getItem(STORAGE_KEY);
-
-        if (savedData !== null) {
-          const parsedData = JSON.parse(savedData);
-
-          if (Array.isArray(parsedData)) {
-            setAnnouncements(parsedData);
-          }
-        }
-      } catch (error) {
-        console.log('Ошибка загрузки объявлений:', error);
-
-        Alert.alert(
-          'Ошибка',
-          'Не удалось загрузить сохранённые объявления.'
-        );
-      } finally {
-        setIsStorageLoaded(true);
-      }
-    };
-
-    loadAnnouncements();
-  }, []);
-
-  // СОХРАНЕНИЕ ОБЪЯВЛЕНИЙ
-
-  useEffect(() => {
-    if (!isStorageLoaded) {
-      return;
+    if (announcementsHydrated) {
+      loadAnnouncements();
     }
+  }, [announcementsHydrated, loadAnnouncements]);
 
-    const saveAnnouncements = async () => {
-      try {
-        await AsyncStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify(announcements)
-        );
-      } catch (error) {
-        console.log('Ошибка сохранения объявлений:', error);
-
-        Alert.alert(
-          'Ошибка сохранения',
-          'Не удалось сохранить объявления на устройстве.'
-        );
-      }
-    };
-
-    saveAnnouncements();
-  }, [announcements, isStorageLoaded]);
-
-  // СОЗДАНИЕ ОБЪЯВЛЕНИЯ
-
-  const handleCreateAnnouncement = (newAnnouncement) => {
-    const announcementWithAuthor = {
+  const handleCreateAnnouncement = async (newAnnouncement) => {
+    const result = await addAnnouncement({
       ...newAnnouncement,
       author: 'Вы',
-    };
+    });
 
-    setAnnouncements((previous) => [
-      announcementWithAuthor,
-      ...previous,
-    ]);
-
-    Alert.alert(
-      'Готово!',
-      'Ваше объявление успешно опубликовано.'
-    );
+    if (result.success) {
+      Alert.alert(
+        'Готово!',
+        'Ваше объявление успешно опубликовано.'
+      );
+    } else {
+      Alert.alert(
+        'Ошибка',
+        result.message || 'Не удалось создать объявление.'
+      );
+    }
   };
 
-  // УДАЛЕНИЕ ОБЪЯВЛЕНИЯ
+  const handleUpdateAnnouncement = async (id, updatedFields) => {
+    const result = await updateAnnouncement(id, updatedFields);
 
-  const handleDeleteAnnouncement = (id) => {
-    setAnnouncements((previous) =>
-      previous.filter((item) => item.id !== id)
-    );
+    if (!result.success) {
+      Alert.alert(
+        'Ошибка',
+        result.message || 'Не удалось обновить объявление.'
+      );
+    }
+
+    return result;
   };
 
-  // ПРИМЕНЕНИЕ ФИЛЬТРОВ
+  const handleDeleteAnnouncement = async (id) => {
+    const result = await deleteAnnouncement(id);
+
+    if (!result.success) {
+      Alert.alert(
+        'Ошибка',
+        result.message || 'Не удалось удалить объявление.'
+      );
+    }
+  };
 
   const handleApplyFilters = (newFilters) => {
     setFilters(newFilters);
   };
 
-  // ЭКРАН ЗАГРУЗКИ
-
-  if (!isStorageLoaded) {
+  if (
+    !announcementsHydrated ||
+    !userHydrated ||
+    announcementsLoading
+  ) {
     return (
       <View style={styles.loadingContainer}>
         <Text style={styles.loadingText}>
@@ -181,13 +152,13 @@ export default function App() {
   return (
     <NavigationContainer theme={navigationTheme}>
       <AppNavigator
+        isAuthenticated={isAuthenticated}
         announcements={announcements}
         filters={filters}
-        selectedAnnouncement={selectedAnnouncement}
-
+        selectedAnnouncement={currentSelectedAnnouncement}
         onCreateAnnouncement={handleCreateAnnouncement}
+        onUpdateAnnouncement={handleUpdateAnnouncement}
         onDeleteAnnouncement={handleDeleteAnnouncement}
-
         onSelectAnnouncement={setSelectedAnnouncement}
         onApplyFilters={handleApplyFilters}
       />

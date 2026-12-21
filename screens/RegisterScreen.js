@@ -13,11 +13,17 @@ import {
   ScrollView,
 } from 'react-native';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const STORAGE_KEY = 'FINDIT_USER';
+import useUserStore from '../store';
 
 export default function RegisterScreen({ navigation }) {
+  const registerUser = useUserStore(
+    (state) => state.registerUser
+  );
+
+  const isLoading = useUserStore(
+    (state) => state.isLoading
+  );
+
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -32,14 +38,20 @@ export default function RegisterScreen({ navigation }) {
       !password ||
       !confirmPassword
     ) {
-      Alert.alert('Заполните поля', 'Необходимо заполнить все поля.');
+      Alert.alert(
+        'Заполните поля',
+        'Необходимо заполнить все поля.'
+      );
       return;
     }
 
     const emailValue = email.trim().toLowerCase();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) {
-      Alert.alert('Некорректная почта', 'Проверьте правильность Email.');
+      Alert.alert(
+        'Некорректная почта',
+        'Проверьте правильность Email.'
+      );
       return;
     }
 
@@ -52,53 +64,38 @@ export default function RegisterScreen({ navigation }) {
     }
 
     if (password !== confirmPassword) {
-      Alert.alert('Ошибка', 'Пароли не совпадают.');
+      Alert.alert(
+        'Ошибка',
+        'Пароли не совпадают.'
+      );
       return;
     }
 
-    try {
-      const existingUser = await AsyncStorage.getItem(STORAGE_KEY);
+    const result = await registerUser({
+      firstName,
+      lastName,
+      email: emailValue,
+      password,
+    });
 
-      if (existingUser) {
-        const user = JSON.parse(existingUser);
-
-        if (user.email === emailValue) {
-          Alert.alert(
-            'Аккаунт уже существует',
-            'Для этой почты уже зарегистрирован аккаунт.'
-          );
-          return;
-        }
-      }
-
-      const newUser = {
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        email: emailValue,
-        password: password,
-      };
-
-      await AsyncStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(newUser)
-      );
-
+    if (!result.success) {
       Alert.alert(
-        'Регистрация завершена!',
-        'Теперь вы можете войти в свой аккаунт.',
-        [
-          {
-            text: 'Перейти ко входу',
-            onPress: () => navigation.goBack(),
-          },
-        ]
+        'Ошибка регистрации',
+        result.message
       );
-    } catch (error) {
-      Alert.alert(
-        'Ошибка',
-        'Не удалось сохранить аккаунт. Попробуйте ещё раз.'
-      );
+      return;
     }
+
+    Alert.alert(
+      'Регистрация завершена!',
+      'Теперь вы можете войти в свой аккаунт.',
+      [
+        {
+          text: 'Перейти ко входу',
+          onPress: () => navigation.goBack(),
+        },
+      ]
+    );
   };
 
   return (
@@ -168,12 +165,16 @@ export default function RegisterScreen({ navigation }) {
           />
 
           <TouchableOpacity
-            style={styles.registerButton}
+            style={[
+              styles.registerButton,
+              isLoading && styles.disabledButton,
+            ]}
             onPress={handleRegister}
             activeOpacity={0.85}
+            disabled={isLoading}
           >
             <Text style={styles.registerButtonText}>
-              Зарегистрироваться
+              {isLoading ? 'Регистрация...' : 'Зарегистрироваться'}
             </Text>
           </TouchableOpacity>
 
@@ -181,7 +182,9 @@ export default function RegisterScreen({ navigation }) {
             style={styles.backButton}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.backText}>Уже есть аккаунт? Войти</Text>
+            <Text style={styles.backText}>
+              Уже есть аккаунт? Войти
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -251,6 +254,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 10,
     elevation: 3,
+  },
+
+  disabledButton: {
+    opacity: 0.6,
   },
 
   registerButtonText: {

@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 
 import {
   View,
@@ -9,9 +9,28 @@ import {
   StyleSheet,
   Alert,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 
-export default function DetailsScreen({ item, onBack }) {
+const STATUSES = [
+  { value: 'active', label: 'Активно' },
+  { value: 'in_progress', label: 'В процессе' },
+  { value: 'resolved', label: 'Решено' },
+];
+
+const STATUS_LABELS = {
+  active: 'Активно',
+  in_progress: 'В процессе',
+  resolved: 'Решено',
+};
+
+export default function DetailsScreen({
+  item,
+  onBack,
+  onUpdateAnnouncement,
+}) {
+  const [isUpdating, setIsUpdating] = useState(false);
+
   if (!item) {
     return (
       <View style={styles.container}>
@@ -31,14 +50,81 @@ export default function DetailsScreen({ item, onBack }) {
     );
   }
 
-  const isFound = item.type === 'found' || item.type === 'Найдено';
+  const isFound =
+    item.type === 'found' || item.type === 'Найдено';
+
+  const status = item.status || 'active';
 
   const handleContact = () => {
+    const contact = item.contact || {};
+
     Alert.alert(
-      'Связаться с автором',
-      'Возможность отправлять сообщения появится на следующем этапе разработки.'
+      'Контакты автора',
+      `Имя: ${contact.name || 'Не указано'}\nТелефон: ${contact.phone || 'Не указан'}\nEmail: ${contact.email || 'Не указан'}`
     );
   };
+
+  const handleChangeStatus = () => {
+    if (isUpdating) return;
+
+    Alert.alert(
+      'Изменить статус',
+      'Выберите новый статус объявления',
+      [
+        ...STATUSES
+          .filter((statusItem) => statusItem.value !== status)
+          .map((statusItem) => ({
+            text: statusItem.label,
+            onPress: () => updateStatus(statusItem.value),
+          })),
+        {
+          text: 'Отмена',
+          style: 'cancel',
+        },
+      ]
+    );
+  };
+
+  const updateStatus = async (newStatus) => {
+    if (!onUpdateAnnouncement) {
+      Alert.alert(
+        'Ошибка',
+        'Функция обновления объявления не подключена.'
+      );
+      return;
+    }
+
+    setIsUpdating(true);
+
+    try {
+      const result = await onUpdateAnnouncement(item.id, {
+        status: newStatus,
+      });
+
+      if (result && result.success) {
+        Alert.alert(
+          'Готово!',
+          'Статус объявления успешно изменён.'
+        );
+      } else {
+        Alert.alert(
+          'Ошибка',
+          result?.message || 'Не удалось изменить статус.'
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        'Ошибка',
+        'Не удалось сохранить новый статус.'
+      );
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const address = item.address || {};
+  const coordinates = item.coordinates || {};
+  const history = item.statusHistory || [];
 
   return (
     <View style={styles.container}>
@@ -104,45 +190,131 @@ export default function DetailsScreen({ item, onBack }) {
           </Text>
 
           <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoIcon}>⌖</Text>
+            <Text style={styles.sectionTitle}>
+              Информация
+            </Text>
 
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Место</Text>
-                <Text style={styles.infoValue}>
-                  {item.location}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.separator} />
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoIcon}>▤</Text>
-
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Категория</Text>
-                <Text style={styles.infoValue}>
-                  {item.category}
-                </Text>
-              </View>
-            </View>
+            <InfoRow label="Место" value={item.location} />
+            <InfoRow label="Категория" value={item.category} />
+            <InfoRow label="Дата публикации" value={item.date} />
+            <InfoRow
+              label="Приоритет"
+              value={item.priority || 'Обычный'}
+            />
 
             <View style={styles.separator} />
 
-            <View style={styles.infoRow}>
-              <Text style={styles.infoIcon}>◷</Text>
+            <Text style={styles.sectionTitle}>
+              Адрес
+            </Text>
 
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>
-                  Дата публикации
-                </Text>
+            <InfoRow
+              label="Корпус"
+              value={address.building}
+            />
+            <InfoRow
+              label="Этаж"
+              value={address.floor}
+            />
+            <InfoRow
+              label="Кабинет"
+              value={address.room}
+            />
+            <InfoRow
+              label="Дополнительно"
+              value={address.details}
+            />
 
-                <Text style={styles.infoValue}>
-                  {item.date}
+            <View style={styles.separator} />
+
+            <Text style={styles.sectionTitle}>
+              Координаты
+            </Text>
+
+            <InfoRow
+              label="Широта"
+              value={coordinates.latitude}
+            />
+            <InfoRow
+              label="Долгота"
+              value={coordinates.longitude}
+            />
+
+            <View style={styles.separator} />
+
+            <Text style={styles.sectionTitle}>
+              Автор объявления
+            </Text>
+
+            <InfoRow
+              label="Имя"
+              value={item.contact?.name}
+            />
+            <InfoRow
+              label="Телефон"
+              value={item.contact?.phone}
+            />
+            <InfoRow
+              label="Email"
+              value={item.contact?.email}
+            />
+          </View>
+
+          <View style={styles.statusCard}>
+            <Text style={styles.sectionTitle}>
+              Текущий статус
+            </Text>
+
+            <Text style={styles.statusValue}>
+              {STATUS_LABELS[status] || status}
+            </Text>
+
+            <TouchableOpacity
+              style={styles.changeButton}
+              onPress={handleChangeStatus}
+              disabled={isUpdating}
+            >
+              {isUpdating ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.changeButtonText}>
+                  Изменить статус
                 </Text>
-              </View>
-            </View>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.historyCard}>
+            <Text style={styles.sectionTitle}>
+              История статусов
+            </Text>
+
+            {history.length === 0 ? (
+              <Text style={styles.emptyText}>
+                История пока пуста.
+              </Text>
+            ) : (
+              history.map((entry, index) => (
+                <View
+                  key={`${entry.date || 'history'}-${index}`}
+                  style={styles.historyItem}
+                >
+                  <View style={styles.historyDot} />
+
+                  <View style={styles.historyContent}>
+                    <Text style={styles.historyStatus}>
+                      {STATUS_LABELS[entry.status] ||
+                        entry.status ||
+                        'Статус изменён'}
+                    </Text>
+
+                    <Text style={styles.historyDate}>
+                      {entry.date || 'Дата не указана'}
+                    </Text>
+                  </View>
+                </View>
+              ))
+            )}
           </View>
 
           <TouchableOpacity
@@ -159,6 +331,25 @@ export default function DetailsScreen({ item, onBack }) {
           </Text>
         </View>
       </ScrollView>
+    </View>
+  );
+}
+
+function InfoRow({ label, value }) {
+  const displayValue =
+    value === null || value === undefined || value === ''
+      ? 'Не указано'
+      : String(value);
+
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>
+        {label}
+      </Text>
+
+      <Text style={styles.infoValue}>
+        {displayValue}
+      </Text>
     </View>
   );
 }
@@ -249,7 +440,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#1E293B',
-    marginBottom: 9,
+    marginBottom: 12,
   },
 
   description: {
@@ -265,22 +456,11 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    marginBottom: 16,
   },
 
   infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingVertical: 9,
-  },
-
-  infoIcon: {
-    fontSize: 23,
-    color: '#1E40AF',
-    width: 40,
-  },
-
-  infoContent: {
-    flex: 1,
   },
 
   infoLabel: {
@@ -298,6 +478,81 @@ const styles = StyleSheet.create({
   separator: {
     height: 1,
     backgroundColor: '#E2E8F0',
+    marginVertical: 14,
+  },
+
+  statusCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 16,
+  },
+
+  statusValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F766E',
+    marginBottom: 14,
+  },
+
+  changeButton: {
+    backgroundColor: '#1E40AF',
+    padding: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+
+  changeButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  historyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 16,
+  },
+
+  historyItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 10,
+  },
+
+  historyDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#0F766E',
+    marginTop: 5,
+    marginRight: 12,
+  },
+
+  historyContent: {
+    flex: 1,
+  },
+
+  historyStatus: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+
+  historyDate: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 4,
+  },
+
+  emptyText: {
+    fontSize: 13,
+    color: '#94A3B8',
   },
 
   contactButton: {
@@ -305,7 +560,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
-    marginTop: 22,
+    marginTop: 6,
   },
 
   contactButtonText: {
