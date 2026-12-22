@@ -41,10 +41,6 @@ export default function App() {
     (state) => state.hasHydrated
   );
 
-  const announcementsLoading = useAnnouncementStore(
-    (state) => state.isLoading
-  );
-
   const isAuthenticated = useUserStore(
     (state) => state.isAuthenticated
   );
@@ -82,12 +78,14 @@ export default function App() {
       ) || selectedAnnouncement
     : null;
 
+  // Загрузка объявлений с API
   useEffect(() => {
     if (announcementsHydrated) {
       loadAnnouncements();
     }
   }, [announcementsHydrated, loadAnnouncements]);
 
+  // Создание объявления
   const handleCreateAnnouncement = async (newAnnouncement) => {
     const result = await addAnnouncement({
       ...newAnnouncement,
@@ -107,6 +105,7 @@ export default function App() {
     }
   };
 
+  // Обновление объявления
   const handleUpdateAnnouncement = async (id, updatedFields) => {
     const result = await updateAnnouncement(id, updatedFields);
 
@@ -120,6 +119,7 @@ export default function App() {
     return result;
   };
 
+  // Удаление объявления
   const handleDeleteAnnouncement = async (id) => {
     const result = await deleteAnnouncement(id);
 
@@ -131,19 +131,17 @@ export default function App() {
     }
   };
 
+  // Применение фильтров
   const handleApplyFilters = (newFilters) => {
     setFilters(newFilters);
   };
 
-  if (
-    !announcementsHydrated ||
-    !userHydrated ||
-    announcementsLoading
-  ) {
+  // Ожидание восстановления хранилищ
+  if (!announcementsHydrated || !userHydrated) {
     return (
       <View style={styles.loadingContainer}>
         <Text style={styles.loadingText}>
-          Загрузка FINDIT...
+          Восстановление данных...
         </Text>
       </View>
     );

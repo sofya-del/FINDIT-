@@ -1,5 +1,5 @@
-
 import { create } from 'zustand';
+
 import {
   persist,
   createJSONStorage,
@@ -8,23 +8,26 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import mockAnnouncements from '../constants/data';
 
+const API_URL = 'https://findit-nine-iota.vercel.app/api';
+
+const API_TIMEOUT = 10000;
+
 const OLD_STORAGE_KEY = 'FINDIT_ANNOUNCEMENTS';
 const STORE_KEY = 'FINDIT_ANNOUNCEMENTS_STORE';
 
-// Имитация задержки загрузки
+// Имитация задержки
 const delay = (milliseconds) => {
   return new Promise((resolve) => {
     setTimeout(resolve, milliseconds);
   });
 };
 
-// Добавление дополнительных данных к объявлению
+// Подготовка объявления
 const prepareAnnouncement = (item) => {
   return {
     ...item,
 
     status: item.status || 'Активно',
-
     priority: item.priority || 'medium',
 
     contact: item.contact || {
@@ -64,7 +67,7 @@ const prepareAnnouncement = (item) => {
   };
 };
 
-// Перенос старых объявлений в новое хранилище
+// Перенос старых объявлений
 const announcementStorage = {
   getItem: async (name) => {
     const savedData = await AsyncStorage.getItem(name);
@@ -74,7 +77,9 @@ const announcementStorage = {
     }
 
     try {
-      const oldData = await AsyncStorage.getItem(OLD_STORAGE_KEY);
+      const oldData = await AsyncStorage.getItem(
+        OLD_STORAGE_KEY
+      );
 
       let announcements = [];
 
@@ -86,7 +91,6 @@ const announcementStorage = {
         }
       }
 
-      // Сохраняем старые объявления и добавляем мок-данные
       const existingIds = new Set(
         announcements.map((item) => item.id)
       );
@@ -103,6 +107,7 @@ const announcementStorage = {
       const migratedData = JSON.stringify({
         state: {
           announcements: allAnnouncements,
+          deletedAnnouncementIds: [],
           filters: {
             type: 'Все',
             category: 'Все',
@@ -120,7 +125,10 @@ const announcementStorage = {
 
       return JSON.stringify({
         state: {
-          announcements: mockAnnouncements.map(prepareAnnouncement),
+          announcements: mockAnnouncements.map(
+            prepareAnnouncement
+          ),
+          deletedAnnouncementIds: [],
           filters: {
             type: 'Все',
             category: 'Все',
@@ -144,46 +152,117 @@ const announcementStorage = {
 const useAnnouncementStore = create(
   persist(
     (set, get) => ({
-      // Список объявлений
       announcements: [],
 
-      // Фильтры
+      deletedAnnouncementIds: [],
+
       filters: {
         type: 'Все',
         category: 'Все',
         location: 'Все',
       },
 
-      // Состояния загрузки
       isLoading: false,
       hasHydrated: false,
       error: null,
 
-      // Загрузка объявлений
+      // Получение объявлений с API
       loadAnnouncements: async () => {
         set({
           isLoading: true,
           error: null,
         });
 
+        const controller = new AbortController();
+
+        const timeoutId = setTimeout(() => {
+          controller.abort();
+        }, API_TIMEOUT);
+
         try {
-          // Имитация загрузки данных
-          await delay(500);
+          const response = await fetch(API_URL, {
+            method: 'GET',
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            throw new Error(
+              `Ошибка сервера: ${response.status}`
+            );
+          }
+
+          const data = await response.json();
+
+          if (
+            !data.success ||
+            !Array.isArray(data.announcements)
+          ) {
+            throw new Error('Некорректные данные API');
+          }
+
+          const serverAnnouncements =
+            data.announcements.map(prepareAnnouncement);
+
+          const localAnnouncements = get().announcements;
+
+          const deletedIds = get().deletedAnnouncementIds;
+
+          const localById = new Map(
+            localAnnouncements.map((item) => [
+              item.id,
+              item,
+            ])
+          );
+
+          // Исключаем удалённые объявления
+          const availableServerAnnouncements =
+            serverAnnouncements.filter(
+              (item) => !deletedIds.includes(item.id)
+            );
+
+          // Сохраняем локальные изменения
+          const mergedAnnouncements =
+            availableServerAnnouncements.map(
+              (item) => localById.get(item.id) || item
+            );
+
+          const serverIds = new Set(
+            availableServerAnnouncements.map(
+              (item) => item.id
+            )
+          );
+
+          // Добавляем объявления пользователя
+          const localOnlyAnnouncements =
+            localAnnouncements.filter(
+              (item) =>
+                !serverIds.has(item.id) &&
+                !deletedIds.includes(item.id)
+            );
+
+          const allAnnouncements = [
+            ...localOnlyAnnouncements,
+            ...mergedAnnouncements,
+          ];
+
+          set({
+            announcements: allAnnouncements,
+            isLoading: false,
+            error: null,
+          });
+
+          return allAnnouncements;
+        } catch (error) {
+          console.log('Ошибка загрузки API:', error);
 
           set({
             isLoading: false,
+            error: 'Не удалось получить данные с сервера. Используются сохранённые объявления.',
           });
 
           return get().announcements;
-        } catch (error) {
-          console.log('Ошибка загрузки объявлений:', error);
-
-          set({
-            isLoading: false,
-            error: 'Не удалось загрузить объявления.',
-          });
-
-          return [];
+        } finally {
+          clearTimeout(timeoutId);
         }
       },
 
@@ -204,6 +283,11 @@ const useAnnouncementStore = create(
               announcement,
               ...state.announcements,
             ],
+
+            deletedAnnouncementIds:
+              state.deletedAnnouncementIds.filter(
+                (id) => id !== announcement.id
+              ),
           }));
 
           return {
@@ -225,9 +309,10 @@ const useAnnouncementStore = create(
         try {
           await delay(200);
 
-          const currentAnnouncement = get().announcements.find(
-            (item) => item.id === id
-          );
+          const currentAnnouncement =
+            get().announcements.find(
+              (item) => item.id === id
+            );
 
           if (!currentAnnouncement) {
             return {
@@ -241,7 +326,6 @@ const useAnnouncementStore = create(
             ...updatedFields,
           };
 
-          // Если изменился статус, добавляем запись в историю
           if (
             updatedFields.status &&
             updatedFields.status !== currentAnnouncement.status
@@ -257,8 +341,11 @@ const useAnnouncementStore = create(
           }
 
           set((state) => ({
-            announcements: state.announcements.map((item) =>
-              item.id === id ? updatedAnnouncement : item
+            announcements: state.announcements.map(
+              (item) =>
+                item.id === id
+                  ? updatedAnnouncement
+                  : item
             ),
           }));
 
@@ -285,6 +372,13 @@ const useAnnouncementStore = create(
             announcements: state.announcements.filter(
               (item) => item.id !== id
             ),
+
+            deletedAnnouncementIds: [
+              ...state.deletedAnnouncementIds.filter(
+                (deletedId) => deletedId !== id
+              ),
+              id,
+            ],
           }));
 
           return {
@@ -320,32 +414,40 @@ const useAnnouncementStore = create(
 
       // Получение объявления по ID
       getAnnouncementById: (id) => {
-        return get().announcements.find(
-          (item) => item.id === id
-        ) || null;
+        return (
+          get().announcements.find(
+            (item) => item.id === id
+          ) || null
+        );
       },
     }),
     {
       name: STORE_KEY,
-      storage: createJSONStorage(() => announcementStorage),
 
-      // Сохраняем данные, но не функции и временные состояния
+      storage: createJSONStorage(
+        () => announcementStorage
+      ),
+
+      // Сохраняем необходимые данные
       partialize: (state) => ({
         announcements: state.announcements,
+        deletedAnnouncementIds:
+          state.deletedAnnouncementIds,
         filters: state.filters,
       }),
 
-      // Отмечаем завершение восстановления данных
+      // Завершение восстановления данных
       onRehydrateStorage: () => (state, error) => {
         if (error) {
-          console.log('Ошибка восстановления объявлений:', error);
+          console.log(
+            'Ошибка восстановления объявлений:',
+            error
+          );
         }
 
-        if (state) {
-          useAnnouncementStore.setState({
-            hasHydrated: true,
-          });
-        }
+        useAnnouncementStore.setState({
+          hasHydrated: true,
+        });
       },
     }
   )

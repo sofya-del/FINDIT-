@@ -17,7 +17,6 @@ export default function TabNavigator({
   filters,
   onCreateAnnouncement,
   onDeleteAnnouncement,
-  onSelectAnnouncement,
   stackNavigation,
 }) {
   return (
@@ -82,8 +81,9 @@ export default function TabNavigator({
             filters={filters}
             onOpenFilters={() => stackNavigation.navigate('Filters')}
             onOpenAnnouncement={(item) => {
-              onSelectAnnouncement(item);
-              stackNavigation.navigate('Details');
+              stackNavigation.navigate('Details', {
+                item: item,
+              });
             }}
           />
         )}
@@ -97,8 +97,9 @@ export default function TabNavigator({
           <MapScreen
             announcements={announcements}
             onOpenAnnouncement={(item) => {
-              onSelectAnnouncement(item);
-              stackNavigation.navigate('Details');
+              stackNavigation.navigate('Details', {
+                item: item,
+              });
             }}
           />
         )}
@@ -125,14 +126,12 @@ export default function TabNavigator({
         {() => (
           <ProfileScreen
             announcements={announcements}
-
             onOpenAnnouncement={(item) => {
-              onSelectAnnouncement(item);
-              stackNavigation.navigate('Details');
+              stackNavigation.navigate('Details', {
+                item: item,
+              });
             }}
-
             onDeleteAnnouncement={onDeleteAnnouncement}
-
             onOpenStates={() => {
               stackNavigation.navigate('States');
             }}

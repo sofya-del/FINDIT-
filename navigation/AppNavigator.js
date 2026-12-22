@@ -10,7 +10,6 @@ import RegisterScreen from '../screens/RegisterScreen';
 import DetailsScreen from '../screens/DetailsScreen';
 import FiltersScreen from '../screens/FiltersScreen';
 import StatesScreen from '../screens/StatesScreen';
-
 import TabNavigator from './TabNavigator';
 
 import COLORS from '../constants/colors';
@@ -21,11 +20,9 @@ export default function AppNavigator({
   isAuthenticated,
   announcements,
   filters,
-  selectedAnnouncement,
   onCreateAnnouncement,
   onUpdateAnnouncement,
   onDeleteAnnouncement,
-  onSelectAnnouncement,
   onApplyFilters,
 }) {
   return (
@@ -35,22 +32,16 @@ export default function AppNavigator({
         headerStyle: {
           backgroundColor: COLORS.white,
         },
-
         headerTintColor: COLORS.primary,
-
         headerTitleStyle: {
           fontSize: 17,
           fontWeight: '600',
         },
-
         headerTitleAlign: 'center',
-
         headerShadowVisible: false,
-
         contentStyle: {
           backgroundColor: COLORS.background,
         },
-
         animation: 'slide_from_right',
 
         headerLeft: ({ canGoBack }) =>
@@ -71,19 +62,14 @@ export default function AppNavigator({
 
       {!isAuthenticated ? (
         <>
-
           <Stack.Screen
             name="Login"
-            options={{
-              headerShown: false,
-            }}
+            options={{ headerShown: false }}
           >
             {({ navigation }) => (
               <LoginScreen
                 onLogin={() => {}}
-                onOpenRegister={() =>
-                  navigation.navigate('Register')
-                }
+                onOpenRegister={() => navigation.navigate('Register')}
               />
             )}
           </Stack.Screen>
@@ -91,20 +77,14 @@ export default function AppNavigator({
           <Stack.Screen
             name="Register"
             component={RegisterScreen}
-            options={{
-              title: 'Регистрация',
-            }}
+            options={{ title: 'Регистрация' }}
           />
-
         </>
       ) : (
         <>
-
           <Stack.Screen
             name="MainTabs"
-            options={{
-              headerShown: false,
-            }}
+            options={{ headerShown: false }}
           >
             {({ navigation }) => (
               <TabNavigator
@@ -112,7 +92,6 @@ export default function AppNavigator({
                 filters={filters}
                 onCreateAnnouncement={onCreateAnnouncement}
                 onDeleteAnnouncement={onDeleteAnnouncement}
-                onSelectAnnouncement={onSelectAnnouncement}
                 stackNavigation={navigation}
               />
             )}
@@ -120,13 +99,11 @@ export default function AppNavigator({
 
           <Stack.Screen
             name="Details"
-            options={{
-              title: 'Объявление',
-            }}
+            options={{ title: 'Объявление' }}
           >
-            {({ navigation }) => (
+            {({ route, navigation }) => (
               <DetailsScreen
-                item={selectedAnnouncement}
+                item={route.params?.item}
                 onBack={() => navigation.goBack()}
                 onUpdateAnnouncement={onUpdateAnnouncement}
               />
@@ -135,9 +112,7 @@ export default function AppNavigator({
 
           <Stack.Screen
             name="Filters"
-            options={{
-              title: 'Фильтры',
-            }}
+            options={{ title: 'Фильтры' }}
           >
             {({ navigation }) => (
               <FiltersScreen
@@ -154,11 +129,8 @@ export default function AppNavigator({
           <Stack.Screen
             name="States"
             component={StatesScreen}
-            options={{
-              title: 'Статусы',
-            }}
+            options={{ title: 'Статусы' }}
           />
-
         </>
       )}
 
